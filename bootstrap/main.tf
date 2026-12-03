@@ -85,9 +85,12 @@ resource "aws_iam_role" "github_actions" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          }
+          },
           StringLike = {
-            "token.actions.githubusercontent.com:sub" = "repo:${var.github_owner}/${var.github_repo_name}:*"
+            "token.actions.githubusercontent.com:sub" = [
+              "repo:makeiteasymarshal/aws-cspm-self-healing-platform:*",
+              "repo:makeiteasymarshal/aws-cspm-self-healing-platform:environment:*"
+            ]
           }
         }
       }
