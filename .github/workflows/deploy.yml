@@ -147,7 +147,7 @@ jobs:
           cat plan_output.txt
 
       - name: Upload Plan Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pr-tfplan-${{ needs.resolve-environment.outputs.target_env }}
           path: environments/${{ needs.resolve-environment.outputs.target_env }}/plan_output.txt
@@ -186,7 +186,7 @@ jobs:
           terraform show -no-color tfplan > tfplan.txt
 
       - name: Archive Deployment Plan for Audit Trail
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tfplan-${{ needs.resolve-environment.outputs.target_env }}-${{ github.run_number }}
           path: environments/${{ needs.resolve-environment.outputs.target_env }}/tfplan.txt
