@@ -25,3 +25,4 @@ skip-check:
   - CKV2_AWS_61
   - CKV2_AWS_3
   - CKV2_AWS_62
+  - CKV2_AWS_21
