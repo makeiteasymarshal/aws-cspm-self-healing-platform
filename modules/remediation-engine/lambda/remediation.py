@@ -1,7 +1,7 @@
-from datetime import datetime, timezone
 import json
 import logging
 import os
+from datetime import UTC, datetime
 
 import boto3
 from botocore.exceptions import ClientError
@@ -27,7 +27,7 @@ PROTECTED_BUCKET_KEYWORDS = ("tfstate", "cloudtrail", "config", "audit")
 
 def write_audit_record(event_id: str, record: dict) -> str:
     """Writes an immutable JSON audit report to the encrypted S3 audit bucket."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     key = (
         f"remediation-logs/{ENVIRONMENT}/"
         f"{now.strftime('%Y/%m/%d')}/{event_id}.json"
@@ -316,7 +316,7 @@ def lambda_handler(event, context):
 
     result["event_id"] = event_id
     result["environment"] = ENVIRONMENT
-    result["timestamp_utc"] = datetime.now(timezone.utc).isoformat()
+    result["timestamp_utc"] = datetime.now(UTC).isoformat()
 
     if result["status"].startswith("REMEDIATED"):
         audit_uri = write_audit_record(event_id, result)
