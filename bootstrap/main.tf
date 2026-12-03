@@ -56,14 +56,14 @@ resource "aws_dynamodb_table" "tf_locks" {
 
 resource "aws_iam_openid_connect_provider" "github" {
   count           = var.create_oidc_provider ? 1 : 0
-  url             = "https://token.actions.githubusercontent.com"
+  url             = "https://run-actions-1-azure-eastus.actions.githubusercontent.com"
   client_id_list  = ["sts.amazonaws.com"]
   thumbprint_list = ["6938fd4d98bab03faadb97b34396831e3780aea1", "1c58a3a8518e8759bf075b76b750d4f2df264fcd"]
 }
 
 data "aws_iam_openid_connect_provider" "existing" {
   count = var.create_oidc_provider ? 0 : 1
-  url   = "https://token.actions.githubusercontent.com"
+  url   = "https://run-actions-1-azure-eastus.actions.githubusercontent.com"
 }
 
 locals {
@@ -84,13 +84,10 @@ resource "aws_iam_role" "github_actions" {
         Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
           StringEquals = {
-            "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
+            "run-actions-1-azure-eastus.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           },
           StringLike = {
-            "token.actions.githubusercontent.com:sub" = [
-              "repo:makeiteasymarshal/aws-cspm-self-healing-platform:ref:*",
-              "repo:makeiteasymarshal/aws-cspm-self-healing-platform:environment:*"
-            ]
+            "run-actions-1-azure-eastus.actions.githubusercontent.com:sub" = "repo:makeiteasymarshal/aws-cspm-self-healing-platform:*"
           }
         }
       }
