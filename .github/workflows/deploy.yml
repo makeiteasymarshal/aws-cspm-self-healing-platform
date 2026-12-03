@@ -86,7 +86,7 @@ jobs:
         run: bandit -r modules/remediation-engine/lambda/ -ll
 
       - name: Setup Centralized Terraform Version
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ vars.TERRAFORM_VERSION || '1.9.8' }}
           terraform_wrapper: false
@@ -134,7 +134,7 @@ jobs:
           aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ vars.TERRAFORM_VERSION || '1.9.8' }}
           terraform_wrapper: false
@@ -170,7 +170,7 @@ jobs:
           aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ vars.TERRAFORM_VERSION || '1.9.8' }}
           terraform_wrapper: false
