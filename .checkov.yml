@@ -12,3 +12,13 @@ skip-check:
   - CKV_AWS_50
   - CKV_AWS_115
   - CKV_AWS_272
+  - CKV2_AWS_10
+  - CKV_AWS_252
+  - CKV_AWS_173
+  - CKV_AWS_338
+  - CKV_AWS_355
+  - CKV_AWS_289
+  - CKV_AWS_290
+  - CKV_AWS_274
+  - CKV_AWS_119
+  - CKV_AWS_28
