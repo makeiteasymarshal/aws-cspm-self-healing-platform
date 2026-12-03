@@ -1,0 +1,10 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+tfplan.txt
+plan_output.txt
+*.zip
+.terraform.lock.hcl
+__pycache__/

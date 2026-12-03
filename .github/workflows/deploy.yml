@@ -1,0 +1,200 @@
+name: Enterprise GitOps Deploy (TEST / DEV / PROD)
+
+on:
+  push:
+    branches:
+      - test
+      - dev
+      - main
+    paths:
+      - "modules/**"
+      - "environments/**"
+      - ".github/workflows/deploy.yml"
+      - ".tflint.hcl"
+      - ".checkov.yml"
+  pull_request:
+    branches:
+      - test
+      - dev
+      - main
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: "Manually select environment to deploy"
+        required: true
+        default: "test"
+        type: choice
+        options:
+          - test
+          - dev
+          - prod
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: terraform-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  resolve-environment:
+    name: Resolve Target Environment
+    runs-on: ubuntu-latest
+    outputs:
+      target_env: ${{ steps.resolve.outputs.target_env }}
+    steps:
+      - name: Map Branch or Input to AWS Environment
+        id: resolve
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            TARGET="${{ github.event.inputs.target_environment }}"
+          elif [ "${{ github.event_name }}" == "pull_request" ]; then
+            BASE="${{ github.base_ref }}"
+            TARGET=$( [ "$BASE" == "main" ] && echo "prod" || echo "$BASE" )
+          else
+            BRANCH="${{ github.ref_name }}"
+            TARGET=$( [ "$BRANCH" == "main" ] && echo "prod" || echo "$BRANCH" )
+          fi
+          echo "target_env=$TARGET" >> "$GITHUB_OUTPUT"
+          echo "Resolved target environment: $TARGET"
+
+  quality-and-security-gate:
+    name: DevSecOps Gate (Python + Terraform + Checkov)
+    needs: resolve-environment
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Centralized Python Runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ vars.PYTHON_VERSION || '3.12' }}
+
+      - name: Auto-Update Python Security and Linting Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install --upgrade ruff bandit boto3
+
+      - name: Python Syntax and Lint Check (Ruff)
+        run: ruff check modules/remediation-engine/lambda/
+
+      - name: Python SAST Security Scan (Bandit)
+        run: bandit -r modules/remediation-engine/lambda/ -ll
+
+      - name: Setup Centralized Terraform Version
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ vars.TERRAFORM_VERSION || '1.9.8' }}
+          terraform_wrapper: false
+
+      - name: Terraform Format Check (fmt)
+        run: terraform fmt -check -recursive -diff
+
+      - name: Terraform Validate Target Environment
+        working-directory: environments/${{ needs.resolve-environment.outputs.target_env }}
+        run: |
+          terraform init -backend=false
+          terraform validate
+
+      - name: Setup Latest TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: latest
+
+      - name: Update TFLint Rulesets and Lint
+        run: |
+          tflint --init
+          tflint --recursive
+
+      - name: Run Latest Checkov IaC Security Scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          config_file: .checkov.yml
+
+  terraform-plan-pr:
+    name: Terraform Plan [${{ needs.resolve-environment.outputs.target_env }}] (PR Dry-Run)
+    needs: [resolve-environment, quality-and-security-gate]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    environment: ${{ needs.resolve-environment.outputs.target_env }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ vars.TERRAFORM_VERSION || '1.9.8' }}
+          terraform_wrapper: false
+
+      - name: Terraform Init and Plan
+        working-directory: environments/${{ needs.resolve-environment.outputs.target_env }}
+        run: |
+          terraform init -reconfigure -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+          terraform plan -no-color -var-file="terraform.tfvars" -out=tfplan > plan_output.txt
+          cat plan_output.txt
+
+      - name: Upload Plan Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-tfplan-${{ needs.resolve-environment.outputs.target_env }}
+          path: environments/${{ needs.resolve-environment.outputs.target_env }}/plan_output.txt
+
+  terraform-apply:
+    name: Deploy [${{ needs.resolve-environment.outputs.target_env }}] Environment
+    needs: [resolve-environment, quality-and-security-gate]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: ${{ needs.resolve-environment.outputs.target_env }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ vars.TERRAFORM_VERSION || '1.9.8' }}
+          terraform_wrapper: false
+
+      - name: Terraform Init
+        working-directory: environments/${{ needs.resolve-environment.outputs.target_env }}
+        run: terraform init -reconfigure -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+
+      - name: Terraform Plan (Saved Plan File)
+        working-directory: environments/${{ needs.resolve-environment.outputs.target_env }}
+        run: |
+          terraform plan -var-file="terraform.tfvars" -out=tfplan
+          terraform show -no-color tfplan > tfplan.txt
+
+      - name: Archive Deployment Plan for Audit Trail
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ needs.resolve-environment.outputs.target_env }}-${{ github.run_number }}
+          path: environments/${{ needs.resolve-environment.outputs.target_env }}/tfplan.txt
+
+      - name: Terraform Apply (Immutable Saved Plan)
+        working-directory: environments/${{ needs.resolve-environment.outputs.target_env }}
+        run: terraform apply -auto-approve tfplan
+
+      - name: Print Deployment Outputs
+        working-directory: environments/${{ needs.resolve-environment.outputs.target_env }}
+        run: terraform output

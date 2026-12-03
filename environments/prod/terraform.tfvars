@@ -1,0 +1,9 @@
+aws_region                     = "ap-south-1"
+project_name                   = "cspm-self-healing"
+environment                    = "prod"
+alert_email                    = "marshalantony77@gmail.com"
+python_runtime                 = "python3.12"
+enable_account_level_detectors = true
+guardduty_publishing_frequency = "FIFTEEN_MINUTES"
+restricted_ports               = [22, 3389, 3306, 5432, 27017, 6379]
+log_retention_days             = 90

@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: "terraform"
+    directory: "/bootstrap"
+    schedule:
+      interval: "weekly"
+    target-branch: "test"
+    commit-message:
+      prefix: "chore(terraform-bootstrap)"
+
+  - package-ecosystem: "terraform"
+    directory: "/environments/test"
+    schedule:
+      interval: "weekly"
+    target-branch: "test"
+    commit-message:
+      prefix: "chore(terraform-envs)"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    target-branch: "test"
+    commit-message:
+      prefix: "chore(ci)"

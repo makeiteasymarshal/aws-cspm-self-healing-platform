@@ -1,0 +1,64 @@
+name: Destroy AWS CSPM Environment
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: "Select environment to destroy"
+        required: true
+        default: "test"
+        type: choice
+        options:
+          - test
+          - dev
+          - prod
+          - all
+      confirm_destroy:
+        description: "Type DESTROY in capital letters"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  destroy-environment:
+    name: Destroy [${{ github.event.inputs.target_environment }}]
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.target_environment == 'all' && 'prod' || github.event.inputs.target_environment }}
+
+    steps:
+      - name: Validate Confirmation
+        if: github.event.inputs.confirm_destroy != 'DESTROY'
+        run: exit 1
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ vars.TERRAFORM_VERSION || '1.9.8' }}
+          terraform_wrapper: false
+
+      - name: Execute Controlled Destroy
+        run: |
+          if [ "${{ github.event.inputs.target_environment }}" == "all" ]; then
+            TARGETS="prod dev test"
+          else
+            TARGETS="${{ github.event.inputs.target_environment }}"
+          fi
+
+          for env in $TARGETS; do
+            echo "=== Tearing down $env ==="
+            terraform -chdir=environments/$env init -reconfigure -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}"
+            terraform -chdir=environments/$env plan -destroy -var-file="terraform.tfvars" -out=destroy.tfplan
+            terraform -chdir=environments/$env apply -auto-approve destroy.tfplan
+          done

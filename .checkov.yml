@@ -1,0 +1,14 @@
+framework:
+  - terraform
+quiet: true
+compact: true
+soft-fail: true
+skip-check:
+  - CKV_AWS_144
+  - CKV_AWS_145
+  - CKV_AWS_116
+  - CKV_AWS_117
+  - CKV_AWS_18
+  - CKV_AWS_50
+  - CKV_AWS_115
+  - CKV_AWS_272
