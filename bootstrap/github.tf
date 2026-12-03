@@ -26,17 +26,16 @@ resource "github_repository_environment" "prod" {
 }
 
 resource "github_actions_secret" "aws_role_arn" {
-  repository      = data.github_repository.this.name
-  secret_name     = "AWS_ROLE_ARN"
-  plaintext_value = aws_iam_role.github_actions.arn
+  repository  = data.github_repository.this.name
+  secret_name = "AWS_ROLE_ARN"
+  value       = aws_iam_role.github_actions.arn
 }
 
 resource "github_actions_secret" "tf_state_bucket" {
-  repository      = data.github_repository.this.name
-  secret_name     = "TF_STATE_BUCKET"
-  plaintext_value = aws_s3_bucket.tf_state.id
+  repository  = data.github_repository.this.name
+  secret_name = "TF_STATE_BUCKET"
+  value       = aws_s3_bucket.tf_state.id
 }
-
 resource "github_actions_variable" "aws_region" {
   repository    = data.github_repository.this.name
   variable_name = "AWS_REGION"
