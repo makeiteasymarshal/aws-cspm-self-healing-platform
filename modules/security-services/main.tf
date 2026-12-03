@@ -232,8 +232,6 @@ resource "aws_config_delivery_channel" "main" {
   count          = var.enable_account_level_detectors ? 1 : 0
   name           = "${local.name_prefix}-delivery-channel"
   s3_bucket_name = aws_s3_bucket.config[0].id
-  kms_key_arn    = aws_kms_key.security.arn
-
   depends_on = [aws_config_configuration_recorder.main]
 }
 
