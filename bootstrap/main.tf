@@ -73,7 +73,7 @@ locals {
 resource "aws_iam_role" "github_actions" {
   name = "${var.project_name}-github-actions-role"
 
-assume_role_policy = jsonencode({
+  assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
@@ -87,7 +87,7 @@ assume_role_policy = jsonencode({
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           },
           StringLike = {
-            "token.actions.githubusercontent.com:sub": "repo:makeiteasymarshal/aws-cspm-self-healing-platform:*"
+            "token.actions.githubusercontent.com:sub" : "repo:makeiteasymarshal/aws-cspm-self-healing-platform:*"
           }
         }
       }
